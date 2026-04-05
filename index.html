@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arduino Konduktivitas Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;800&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0e1a;
+            --bg2: #0f1628;
+            --bg3: #141d35;
+            --panel: #111827;
+            --border: #1e3a5f;
+            --accent: #00d4ff;
+            --accent2: #00ff9f;
+            --accent3: #ff6b35;
+            --warn: #ffcc00;
+            --text: #c8d8e8;
+            --text-dim: #4a6080;
+            --text-bright: #ffffff;
+            --glow: 0 0 20px rgba(0, 212, 255, 0.3);
+            --glow2: 0 0 20px rgba(0, 255, 159, 0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Exo 2', sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Animated grid background */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(0, 212, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 212, 255, 0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* HEADER */
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 24px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            margin-bottom: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--accent), var(--accent2), transparent);
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            border: 2px solid var(--accent);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 11px;
+            color: var(--accent);
+            box-shadow: var(--glow);
+            flex-shrink: 0;
+        }
+
+        h1 {
+            font-size: 20px;
+            font-weight: 800;
+            color: var(--text-bright);
+            letter-spacing: 1px;
+        }
+
+        h1 span {
+            color: var(--accent);
+        }
+
+        .subtitle {
+            font-size: 11px;
+            color: var(--text-dim);
+            font-family: 'Share Tech Mono', monospace;
+            margin-top: 2px;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            border: 1px solid;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            transition: all 0.3s;
+        }
+
+        .status-badge.connected {
+            border-color: var(--accent2);
+            color: var(--accent2);
+            background: rgba(0, 255, 159, 0.08);
+            box-shadow: var(--glow2);
+        }
+
+        .status-badge.disconnected {
+            border-color: var(--text-dim);
+            color: var(--text-dim);
+            background: transparent;
+        }
+
+        .status-badge.simulating {
+            border-color: var(--warn);
+            color: var(--warn);
+            background: rgba(255, 204, 0, 0.08);
+            box-shadow: 0 0 20px rgba(255, 204, 0, 0.2);
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+
+        .dot.pulse {
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+
+            50% {
+                opacity: 0.4;
+                transform: scale(0.7);
+            }
+        }
+
+        /* CONTROLS */
+        .controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+            padding: 14px 20px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .controls label {
+            font-size: 12px;
+            color: var(--text-dim);
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        select,
+        input[type=number] {
+            background: var(--bg3);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 12px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        select:focus,
+        input[type=number]:focus {
+            border-color: var(--accent);
+        }
+
+        input[type=number] {
+            width: 80px;
+        }
+
+        .btn {
+            padding: 7px 18px;
+            border-radius: 4px;
+            border: 1px solid;
+            font-size: 12px;
+            font-weight: 600;
+            font-family: 'Exo 2', sans-serif;
+            letter-spacing: 0.5px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-transform: uppercase;
+        }
+
+        .btn-primary {
+            border-color: var(--accent);
+            color: var(--accent);
+            background: rgba(0, 212, 255, 0.08);
+        }
+
+        .btn-primary:hover {
+            background: rgba(0, 212, 255, 0.2);
+            box-shadow: var(--glow);
+        }
+
+        .btn-success {
+            border-color: var(--accent2);
+            color: var(--accent2);
+            background: rgba(0, 255, 159, 0.08);
+        }
+
+        .btn-success:hover {
+            background: rgba(0, 255, 159, 0.2);
+            box-shadow: var(--glow2);
+        }
+
+        .btn-danger {
+            border-color: #ff4060;
+            color: #ff4060;
+            background: rgba(255, 64, 96, 0.08);
+        }
+
+        .btn-danger:hover {
+            background: rgba(255, 64, 96, 0.2);
+        }
+
+        .btn-warn {
+            border-color: var(--warn);
+            color: var(--warn);
+            background: rgba(255, 204, 0, 0.08);
+        }
+
+        .btn-warn:hover {
+            background: rgba(255, 204, 0, 0.2);
+        }
+
+        .btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .divider {
+            width: 1px;
+            height: 28px;
+            background: var(--border);
+            margin: 0 4px;
+        }
+
+        /* METRICS ROW */
+        .metrics-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 14px;
+            margin-bottom: 20px;
+        }
+
+        .metric-card {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 18px 20px;
+            position: relative;
+            overflow: hidden;
+            transition: border-color 0.3s;
+        }
+
+        .metric-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+        }
+
+        .metric-card.c1::before {
+            background: linear-gradient(90deg, var(--accent), transparent);
+        }
+
+        .metric-card.c2::before {
+            background: linear-gradient(90deg, var(--accent2), transparent);
+        }
+
+        .metric-card.c3::before {
+            background: linear-gradient(90deg, var(--accent3), transparent);
+        }
+
+        .metric-card.c4::before {
+            background: linear-gradient(90deg, var(--warn), transparent);
+        }
+
+        .metric-card.c5::before {
+            background: linear-gradient(90deg, #b06aff, transparent);
+        }
+
+        .metric-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-dim);
+            margin-bottom: 8px;
+        }
+
+        .metric-value {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 32px;
+            font-weight: 700;
+            line-height: 1;
+            transition: all 0.3s;
+        }
+
+        .metric-card.c1 .metric-value {
+            color: var(--accent);
+        }
+
+        .metric-card.c2 .metric-value {
+            color: var(--accent2);
+        }
+
+        .metric-card.c3 .metric-value {
+            color: var(--accent3);
+        }
+
+        .metric-card.c4 .metric-value {
+            color: var(--warn);
+        }
+
+        .metric-card.c5 .metric-value {
+            color: #b06aff;
+        }
+
+        .metric-sub {
+            font-size: 11px;
+            color: var(--text-dim);
+            margin-top: 6px;
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        .metric-flash {
+            animation: flash 0.4s ease-out;
+        }
+
+        @keyframes flash {
+            0% {
+                opacity: 0.3;
+                transform: scale(1.05);
+            }
+
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        /* MAIN GRID */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        @media (max-width: 1100px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 18px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .panel-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--text-dim);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-title::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--accent);
+            box-shadow: 0 0 8px var(--accent);
+        }
+
+        .panel-title.green::before {
+            background: var(--accent2);
+            box-shadow: 0 0 8px var(--accent2);
+        }
+
+        .panel-body {
+            padding: 18px;
+        }
+
+        /* CHART */
+        .chart-wrapper {
+            position: relative;
+            height: 280px;
+            padding: 10px 0;
+        }
+
+        canvas {
+            width: 100% !important;
+        }
+
+        /* HISTORY TABLE */
+        .history-wrap {
+            max-height: 320px;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: var(--border) transparent;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 12px;
+        }
+
+        thead th {
+            text-align: left;
+            padding: 8px 12px;
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-dim);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            background: var(--panel);
+            z-index: 2;
+        }
+
+        tbody tr {
+            border-bottom: 1px solid rgba(30, 58, 95, 0.4);
+            transition: background 0.15s;
+        }
+
+        tbody tr:hover {
+            background: rgba(0, 212, 255, 0.04);
+        }
+
+        tbody tr.new-row {
+            animation: rowSlide 0.4s ease-out;
+        }
+
+        @keyframes rowSlide {
+            from {
+                background: rgba(0, 212, 255, 0.15);
+            }
+
+            to {
+                background: transparent;
+            }
+        }
+
+        td {
+            padding: 7px 12px;
+            color: var(--text);
+        }
+
+        td.val1 {
+            color: var(--accent);
+            font-weight: 700;
+        }
+
+        td.val2 {
+            color: var(--accent2);
+            font-weight: 700;
+        }
+
+        td.ts {
+            color: var(--text-dim);
+            font-size: 11px;
+        }
+
+        td.idx {
+            color: var(--text-dim);
+        }
+
+        /* REALTIME DISPLAY */
+        .realtime-box {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .rt-val {
+            background: var(--bg3);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 16px 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .rt-val::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+        }
+
+        .rt-val.rv1::before {
+            background: var(--accent);
+        }
+
+        .rt-val.rv2::before {
+            background: var(--accent2);
+        }
+
+        .rt-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-dim);
+            margin-bottom: 6px;
+        }
+
+        .rt-number {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 42px;
+            font-weight: 700;
+            line-height: 1;
+        }
+
+        .rt-val.rv1 .rt-number {
+            color: var(--accent);
+            text-shadow: 0 0 30px rgba(0, 212, 255, 0.5);
+        }
+
+        .rt-val.rv2 .rt-number {
+            color: var(--accent2);
+            text-shadow: 0 0 30px rgba(0, 255, 159, 0.5);
+        }
+
+        .rt-unit {
+            font-size: 14px;
+            color: var(--text-dim);
+            margin-top: 4px;
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Gauge bar */
+        .gauge-bar {
+            height: 4px;
+            background: var(--border);
+            border-radius: 2px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+
+        .gauge-fill {
+            height: 100%;
+            border-radius: 2px;
+            transition: width 0.4s ease;
+        }
+
+        .rv1 .gauge-fill {
+            background: linear-gradient(90deg, var(--bg3), var(--accent));
+        }
+
+        .rv2 .gauge-fill {
+            background: linear-gradient(90deg, var(--bg3), var(--accent2));
+        }
+
+        .mean-box {
+            background: var(--bg3);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 14px 20px;
+        }
+
+        .mean-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .mean-title {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-dim);
+        }
+
+        .mean-badge {
+            font-size: 10px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: rgba(255, 204, 0, 0.1);
+            border: 1px solid rgba(255, 204, 0, 0.3);
+            color: var(--warn);
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        .mean-vals {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .mean-item {
+            text-align: center;
+        }
+
+        .mean-lbl {
+            font-size: 10px;
+            color: var(--text-dim);
+            margin-bottom: 4px;
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        .mean-num {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--warn);
+        }
+
+        /* SERIAL LOG */
+        .serial-log {
+            height: 150px;
+            overflow-y: auto;
+            background: var(--bg);
+            border-radius: 4px;
+            padding: 10px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 11px;
+            line-height: 1.7;
+            scrollbar-width: thin;
+            scrollbar-color: var(--border) transparent;
+        }
+
+        .log-line {
+            color: var(--text-dim);
+        }
+
+        .log-line .ts {
+            color: #2a4060;
+        }
+
+        .log-line .raw {
+            color: var(--accent2);
+        }
+
+        .log-line.err .raw {
+            color: #ff4060;
+        }
+
+        .log-line.sys {
+            color: var(--text-dim);
+            font-style: italic;
+        }
+
+        /* BOTTOM GRID */
+        .bottom-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        @media (max-width: 800px) {
+            .bottom-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 2px;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-dim);
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 12px;
+        }
+
+        .rate-badge {
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 11px;
+            color: var(--text-dim);
+            padding: 3px 8px;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+
+        <!-- HEADER -->
+        <header>
+            <div class="header-left">
+                <div class="logo-icon">ARD<br>UNO</div>
+                <div>
+                    <h1>ARDUINO <span>KONDUKTIVITAS</span> MONITOR</h1>
+                    <div class="subtitle">// REAL-TIME CONDUCTIVITY SENSOR — Web Serial API — µS (Mikro Siemens)</div>
+                </div>
+            </div>
+            <div class="header-right">
+                <div class="rate-badge" id="rateDisplay">0 sample/s</div>
+                <div class="status-badge disconnected" id="statusBadge">
+                    <span class="dot" id="statusDot"></span>
+                    <span id="statusText">DISCONNECTED</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- CONTROLS -->
+        <div class="controls">
+            <label>BAUD RATE:</label>
+            <select id="baudRate">
+                <option value="9600">9600</option>
+                <option value="19200">19200</option>
+                <option value="38400">38400</option>
+                <option value="57600">57600</option>
+                <option value="115200" selected>115200</option>
+            </select>
+            <div class="divider"></div>
+            <button class="btn btn-primary" id="btnConnect">⚡ CONNECT SERIAL</button>
+            <button class="btn btn-danger" id="btnDisconnect" disabled>✕ DISCONNECT</button>
+            <div class="divider"></div>
+            <button class="btn btn-warn" id="btnSimulate">▶ SIMULATE DATA</button>
+            <button class="btn btn-danger" id="btnStopSim" disabled>■ STOP SIM</button>
+            <div class="divider"></div>
+            <label>MAX HISTORY:</label>
+            <input type="number" id="maxHistory" value="100" min="10" max="1000">
+            <button class="btn btn-success" id="btnClear">⊘ CLEAR DATA</button>
+        </div>
+
+        <!-- METRICS -->
+        <div class="metrics-row">
+            <div class="metric-card c1">
+                <div class="metric-label">Konduktivitas (Terkini)</div>
+                <div class="metric-value" id="mv1">—</div>
+                <div class="metric-sub" id="mv1sub">menunggu data...</div>
+            </div>
+            <div class="metric-card c2">
+                <div class="metric-label">Mean Konduktivitas (10 Data)</div>
+                <div class="metric-value" id="mean1">—</div>
+                <div class="metric-sub" id="mean1sub">dari 0 sampel</div>
+            </div>
+            <div class="metric-card c3">
+                <div class="metric-label">Nilai Minimum</div>
+                <div class="metric-value" id="mvMin">—</div>
+                <div class="metric-sub">µS (dari semua data)</div>
+            </div>
+            <div class="metric-card c4">
+                <div class="metric-label">Nilai Maksimum</div>
+                <div class="metric-value" id="mvMax">—</div>
+                <div class="metric-sub">µS (dari semua data)</div>
+            </div>
+            <div class="metric-card c5">
+                <div class="metric-label">Total Sampel</div>
+                <div class="metric-value" id="totalSamples">0</div>
+                <div class="metric-sub" id="uptimeSub">uptime: 0s</div>
+            </div>
+        </div>
+
+        <!-- MAIN GRID: Chart + Realtime -->
+        <div class="main-grid">
+            <!-- CHART -->
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title">GRAFIK REALTIME</div>
+                    <div style="display:flex;gap:10px;align-items:center;">
+                        <label style="font-size:11px;color:var(--text-dim);">TAMPIL:</label>
+                        <select id="chartPoints" style="font-size:11px;padding:3px 8px;">
+                            <option value="20">20 titik</option>
+                            <option value="50" selected>50 titik</option>
+                            <option value="100">100 titik</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="panel-body">
+                    <div class="chart-wrapper">
+                        <canvas id="mainChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- REALTIME VALUES -->
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title green">NILAI REALTIME</div>
+                </div>
+                <div class="panel-body">
+                    <div class="realtime-box">
+                        <div class="rt-val rv1">
+                            <div class="rt-label">Konduktivitas Realtime</div>
+                            <div class="rt-number" id="rt1">—</div>
+                            <div class="rt-unit">µS (Mikro Siemens)</div>
+                            <div class="gauge-bar">
+                                <div class="gauge-fill" id="gauge1" style="width:0%"></div>
+                            </div>
+                        </div>
+                        <div class="mean-box">
+                            <div class="mean-header">
+                                <div class="mean-title">MEAN — 10 DATA TERAKHIR</div>
+                                <div class="mean-badge" id="meanSampleCount">N=0</div>
+                            </div>
+                            <div class="mean-vals" style="grid-template-columns:1fr;">
+                                <div class="mean-item">
+                                    <div class="mean-lbl">Mean Konduktivitas</div>
+                                    <div class="mean-num" id="meanRT1">—</div>
+                                    <div
+                                        style="font-size:11px;color:var(--text-dim);font-family:'Share Tech Mono',monospace;margin-top:4px;">
+                                        µS</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                            <div class="rt-val rv1" style="padding:12px 16px;">
+                                <div class="rt-label">MIN</div>
+                                <div style="font-family:'Share Tech Mono',monospace;font-size:22px;font-weight:700;color:var(--accent);"
+                                    id="rtMin">—</div>
+                                <div class="rt-unit">µS</div>
+                            </div>
+                            <div class="rt-val rv2" style="padding:12px 16px;">
+                                <div class="rt-label">MAX</div>
+                                <div style="font-family:'Share Tech Mono',monospace;font-size:22px;font-weight:700;color:var(--accent2);"
+                                    id="rtMax">—</div>
+                                <div class="rt-unit">µS</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- BOTTOM GRID: History + Serial Log -->
+        <div class="bottom-grid">
+            <!-- HISTORY TABLE -->
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title">RIWAYAT DATA</div>
+                    <span style="font-size:10px;color:var(--text-dim);font-family:'Share Tech Mono',monospace;"
+                        id="histCount">0 baris</span>
+                </div>
+                <div class="panel-body" style="padding:0">
+                    <div class="history-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Waktu</th>
+                                    <th>Konduktivitas (µS)</th>
+                                    <th>Raw</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyBody">
+                                <tr>
+                                    <td colspan="5">
+                                        <div class="no-data">Menunggu data dari Arduino...</div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SERIAL LOG -->
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title">SERIAL LOG</div>
+                    <button class="btn btn-danger" onclick="clearLog()" style="padding:3px 10px;font-size:10px;">CLEAR
+                        LOG</button>
+                </div>
+                <div class="panel-body">
+                    <div class="serial-log" id="serialLog">
+                        <div class="log-line sys"><span class="ts">[--:--:--]</span> <span class="raw">Dashboard siap.
+                                Hubungkan Arduino via Web Serial API atau gunakan mode simulasi.</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // ============================================================
+        // STATE
+        // ============================================================
+        let dataHistory = [];
+        let port = null;
+        let reader = null;
+        let simInterval = null;
+        let startTime = null;
+        let totalSamples = 0;
+        let sampleTimes = [];
+        let uptimeInterval = null;
+
+        // Chart range from select
+        let chartPoints = 50;
+
+        // ============================================================
+        // CHART SETUP (Vanilla Canvas)
+        // ============================================================
+        const canvas = document.getElementById('mainChart');
+        const ctx = canvas.getContext('2d');
+        let chartData1 = [];
+        let chartData2 = [];
+        let chartLabels = [];
+
+        function resizeCanvas() {
+            const wrapper = canvas.parentElement;
+            canvas.width = wrapper.clientWidth;
+            canvas.height = wrapper.clientHeight;
+            drawChart();
+        }
+
+        function drawChart() {
+            const W = canvas.width, H = canvas.height;
+            ctx.clearRect(0, 0, W, H);
+
+            const PAD = { top: 20, right: 20, bottom: 30, left: 52 };
+            const cW = W - PAD.left - PAD.right;
+            const cH = H - PAD.top - PAD.bottom;
+
+            const n = chartPoints;
+            const d1 = chartData1.slice(-n);
+            const lbl = chartLabels.slice(-n);
+            const all = [...d1].filter(v => v !== null);
+
+            // Background
+            ctx.fillStyle = 'rgba(10,14,26,0.6)';
+            ctx.fillRect(PAD.left, PAD.top, cW, cH);
+
+            // Grid
+            const GRID_Y = 5;
+            let minV = all.length ? Math.min(...all) : 0;
+            let maxV = all.length ? Math.max(...all) : 100;
+            const rangeV = maxV - minV || 1;
+            minV -= rangeV * 0.1;
+            maxV += rangeV * 0.1;
+
+            ctx.strokeStyle = 'rgba(30,58,95,0.5)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]);
+            for (let i = 0; i <= GRID_Y; i++) {
+                const y = PAD.top + cH - (i / GRID_Y) * cH;
+                ctx.beginPath();
+                ctx.moveTo(PAD.left, y);
+                ctx.lineTo(PAD.left + cW, y);
+                ctx.stroke();
+
+                // Y labels
+                const val = minV + (i / GRID_Y) * (maxV - minV);
+                ctx.fillStyle = 'rgba(74,96,128,0.8)';
+                ctx.font = '10px "Share Tech Mono"';
+                ctx.textAlign = 'right';
+                ctx.fillText(val.toFixed(1), PAD.left - 6, y + 3);
+            }
+            ctx.setLineDash([]);
+
+            // X grid & labels
+            const xStep = Math.max(1, Math.floor(lbl.length / 6));
+            for (let i = 0; i < lbl.length; i += xStep) {
+                const x = PAD.left + (i / Math.max(lbl.length - 1, 1)) * cW;
+                ctx.strokeStyle = 'rgba(30,58,95,0.3)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.moveTo(x, PAD.top);
+                ctx.lineTo(x, PAD.top + cH);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.fillStyle = 'rgba(74,96,128,0.8)';
+                ctx.font = '9px "Share Tech Mono"';
+                ctx.textAlign = 'center';
+                ctx.fillText(lbl[i], x, PAD.top + cH + 14);
+            }
+
+            // Border
+            ctx.strokeStyle = 'rgba(30,58,95,0.8)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(PAD.left, PAD.top, cW, cH);
+
+            if (d1.length < 2) {
+                ctx.fillStyle = 'rgba(74,96,128,0.5)';
+                ctx.font = '12px "Share Tech Mono"';
+                ctx.textAlign = 'center';
+                ctx.fillText('Menunggu data...', PAD.left + cW / 2, PAD.top + cH / 2);
+                return;
+            }
+
+            // Clip
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(PAD.left, PAD.top, cW, cH);
+            ctx.clip();
+
+            function plotLine(data, color, glow) {
+                if (!data.length) return;
+                // Area fill
+                const grad = ctx.createLinearGradient(0, PAD.top, 0, PAD.top + cH);
+                grad.addColorStop(0, color.replace('1)', '0.25)'));
+                grad.addColorStop(1, color.replace('1)', '0.0)'));
+                ctx.beginPath();
+                for (let i = 0; i < data.length; i++) {
+                    if (data[i] === null) continue;
+                    const x = PAD.left + (i / Math.max(data.length - 1, 1)) * cW;
+                    const y = PAD.top + cH - ((data[i] - minV) / (maxV - minV)) * cH;
+                    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+                }
+                ctx.lineTo(PAD.left + cW, PAD.top + cH);
+                ctx.lineTo(PAD.left, PAD.top + cH);
+                ctx.closePath();
+                ctx.fillStyle = grad;
+                ctx.fill();
+
+                // Line
+                ctx.shadowBlur = glow;
+                ctx.shadowColor = color.replace('rgba', 'rgb').replace(',1)', ')');
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                for (let i = 0; i < data.length; i++) {
+                    if (data[i] === null) continue;
+                    const x = PAD.left + (i / Math.max(data.length - 1, 1)) * cW;
+                    const y = PAD.top + cH - ((data[i] - minV) / (maxV - minV)) * cH;
+                    i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+
+                // Last dot
+                const li = data.length - 1;
+                if (data[li] !== null) {
+                    const lx = PAD.left + (li / Math.max(data.length - 1, 1)) * cW;
+                    const ly = PAD.top + cH - ((data[li] - minV) / (maxV - minV)) * cH;
+                    ctx.beginPath();
+                    ctx.arc(lx, ly, 4, 0, Math.PI * 2);
+                    ctx.fillStyle = color;
+                    ctx.shadowBlur = 12;
+                    ctx.shadowColor = color;
+                    ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+            }
+
+            plotLine(d1, 'rgba(0,212,255,1)', 12);
+
+            ctx.restore();
+
+            // Legend
+            const legends = [
+                { label: 'Konduktivitas (µS)', color: '#00d4ff' },
+            ];
+            let lx = PAD.left + 10;
+            legends.forEach(leg => {
+                ctx.fillStyle = leg.color;
+                ctx.fillRect(lx, PAD.top + 8, 16, 3);
+                ctx.fillStyle = leg.color;
+                ctx.font = '11px "Share Tech Mono"';
+                ctx.textAlign = 'left';
+                ctx.fillText(leg.label, lx + 22, PAD.top + 13);
+                lx += 90;
+            });
+        }
+
+        // ============================================================
+        // DATA PROCESSING
+        // ============================================================
+        function processLine(line) {
+            line = line.trim();
+            if (!line) return;
+
+            addLog(line);
+
+            // Strip optional timestamp prefix like [14:16:29] or (14:16:29)
+            let clean = line.replace(/^\[[\d:]+\]\s*/, '').replace(/^\([\d:]+\)\s*/, '').trim();
+
+            // Parse single float value
+            const v1 = parseFloat(clean);
+            if (isNaN(v1)) { addLog('⚠ Format tidak dikenali: ' + line, true); return; }
+
+            const now = new Date();
+            const ts = now.toTimeString().slice(0, 8);
+
+            totalSamples++;
+            if (!startTime) startTime = now;
+
+            sampleTimes.push(Date.now());
+            if (sampleTimes.length > 20) sampleTimes.shift();
+
+            const entry = { ts, v1, raw: clean, idx: totalSamples };
+            dataHistory.unshift(entry);
+
+            const maxH = parseInt(document.getElementById('maxHistory').value) || 100;
+            if (dataHistory.length > maxH) dataHistory.length = maxH;
+
+            // Chart data (single series)
+            chartData1.push(v1);
+            chartLabels.push(ts);
+            const maxChart = 500;
+            if (chartData1.length > maxChart) { chartData1.shift(); chartLabels.shift(); }
+
+            updateUI(entry);
+        }
+
+        function updateUI(entry) {
+            const { v1 } = entry;
+
+            // Realtime
+            document.getElementById('rt1').textContent = v1.toFixed(4);
+
+            // Gauge (normalize within observed range)
+            const all1 = chartData1.slice(-100);
+            const min1 = Math.min(...all1), max1 = Math.max(...all1);
+            const g1 = max1 > min1 ? ((v1 - min1) / (max1 - min1)) * 100 : 50;
+            document.getElementById('gauge1').style.width = g1.toFixed(1) + '%';
+
+            // Min / Max all-time
+            const globalMin = Math.min(...chartData1);
+            const globalMax = Math.max(...chartData1);
+            document.getElementById('rtMin').textContent = globalMin.toFixed(4);
+            document.getElementById('rtMax').textContent = globalMax.toFixed(4);
+
+            // Metric cards
+            function flashUpdate(id, val, subId, subText) {
+                const el = document.getElementById(id);
+                el.textContent = val;
+                el.classList.remove('metric-flash');
+                void el.offsetWidth;
+                el.classList.add('metric-flash');
+                if (subId) document.getElementById(subId).textContent = subText;
+            }
+            flashUpdate('mv1', v1.toFixed(4) + ' µS', 'mv1sub', 'sampel #' + totalSamples);
+            flashUpdate('mvMin', globalMin.toFixed(4), null, '');
+            flashUpdate('mvMax', globalMax.toFixed(4), null, '');
+
+            // Mean of last 10
+            const last10 = chartData1.slice(-10);
+            const m1 = last10.reduce((a, b) => a + b, 0) / last10.length;
+            const n = last10.length;
+            flashUpdate('mean1', m1.toFixed(4) + ' µS', 'mean1sub', 'dari ' + n + ' sampel');
+            document.getElementById('meanRT1').textContent = m1.toFixed(4);
+            document.getElementById('meanSampleCount').textContent = 'N=' + n;
+
+            // Total
+            document.getElementById('totalSamples').textContent = totalSamples;
+
+            // Sample rate
+            if (sampleTimes.length > 1) {
+                const dt = (sampleTimes[sampleTimes.length - 1] - sampleTimes[0]) / 1000;
+                const rate = (sampleTimes.length - 1) / dt;
+                document.getElementById('rateDisplay').textContent = rate.toFixed(1) + ' sample/s';
+            }
+
+            // History table
+            updateHistoryTable();
+
+            // Chart
+            drawChart();
+        }
+
+        function updateHistoryTable() {
+            const tbody = document.getElementById('historyBody');
+            document.getElementById('histCount').textContent = dataHistory.length + ' baris';
+
+            if (!dataHistory.length) {
+                tbody.innerHTML = '<tr><td colspan="5"><div class="no-data">Menunggu data dari Arduino...</div></td></tr>';
+                return;
+            }
+
+            // Only re-render if first row changed (new data)
+            const firstTr = tbody.querySelector('tr');
+            const firstIdx = firstTr ? firstTr.dataset.idx : null;
+            if (firstIdx && parseInt(firstIdx) === dataHistory[0].idx) return;
+
+            const rows = dataHistory.slice(0, 50).map((d, i) => {
+                const isNew = i === 0;
+                return `<tr ${isNew ? 'class="new-row"' : ''} data-idx="${d.idx}">
+      <td class="idx">${d.idx}</td>
+      <td class="ts">${d.ts}</td>
+      <td class="val1">${d.v1.toFixed(4)} µS</td>
+      <td style="color:var(--text-dim);font-size:10px">${d.raw.substring(0, 20)}</td>
+    </tr>`;
+            }).join('');
+            tbody.innerHTML = rows;
+        }
+
+        // ============================================================
+        // SERIAL LOG
+        // ============================================================
+        function addLog(msg, isErr = false) {
+            const log = document.getElementById('serialLog');
+            const now = new Date().toTimeString().slice(0, 8);
+            const div = document.createElement('div');
+            div.className = 'log-line' + (isErr ? ' err' : '');
+            div.innerHTML = `<span class="ts">[${now}]</span> <span class="raw">${escapeHtml(msg)}</span>`;
+            log.appendChild(div);
+            if (log.children.length > 200) log.removeChild(log.firstChild);
+            log.scrollTop = log.scrollHeight;
+        }
+        function clearLog() {
+            document.getElementById('serialLog').innerHTML = '';
+        }
+        function escapeHtml(t) {
+            return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
+        // ============================================================
+        // WEB SERIAL API
+        // ============================================================
+        document.getElementById('btnConnect').addEventListener('click', async () => {
+            if (!('serial' in navigator)) {
+                addLog('⚠ Web Serial API tidak tersedia. Gunakan Chrome/Edge terbaru.', true);
+                alert('Web Serial API tidak tersedia!\nGunakan Google Chrome atau Microsoft Edge versi terbaru.\nAtau gunakan mode Simulasi.');
+                return;
+            }
+            try {
+                port = await navigator.serial.requestPort();
+                const baud = parseInt(document.getElementById('baudRate').value);
+                await port.open({ baudRate: baud });
+
+                setStatus('connected');
+                addLog(`✓ Terhubung — baud rate: ${baud}`);
+                document.getElementById('btnConnect').disabled = true;
+                document.getElementById('btnDisconnect').disabled = false;
+
+                startUptime();
+                readSerial();
+            } catch (e) {
+                addLog('✕ Koneksi gagal: ' + e.message, true);
+            }
+        });
+
+        document.getElementById('btnDisconnect').addEventListener('click', async () => {
+            if (reader) { try { await reader.cancel(); } catch { } reader = null; }
+            if (port) { try { await port.close(); } catch { } port = null; }
+            setStatus('disconnected');
+            addLog('— Koneksi diputus.');
+            document.getElementById('btnConnect').disabled = false;
+            document.getElementById('btnDisconnect').disabled = true;
+            stopUptime();
+        });
+
+        async function readSerial() {
+            const decoder = new TextDecoderStream();
+            const readableStreamClosed = port.readable.pipeTo(decoder.writable);
+            reader = decoder.readable.getReader();
+            let buffer = '';
+            try {
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    buffer += value;
+                    let lines = buffer.split('\n');
+                    buffer = lines.pop();
+                    for (const line of lines) processLine(line);
+                }
+            } catch (e) {
+                if (e.name !== 'AbortError') addLog('✕ Error serial: ' + e.message, true);
+            }
+            try { await readableStreamClosed; } catch { }
+        }
+
+        // ============================================================
+        // SIMULATION
+        // ============================================================
+        let simV1 = 150, simStep = 0;
+
+        document.getElementById('btnSimulate').addEventListener('click', () => {
+            if (simInterval) return;
+            setStatus('simulating');
+            addLog('▶ Mode simulasi aktif — data konduktivitas digenerate otomatis.');
+            document.getElementById('btnSimulate').disabled = true;
+            document.getElementById('btnStopSim').disabled = false;
+            startUptime();
+
+            simV1 = 100 + Math.random() * 100;
+
+            simInterval = setInterval(() => {
+                simStep++;
+                // Simulate realistic conductivity sensor drift + noise
+                simV1 += (Math.random() - 0.48) * 3 + Math.sin(simStep / 15) * 1.2;
+                simV1 = Math.max(0, Math.min(999, simV1));
+                const line = simV1.toFixed(4);
+                processLine(line);
+            }, 500);
+        });
+
+        document.getElementById('btnStopSim').addEventListener('click', () => {
+            clearInterval(simInterval);
+            simInterval = null;
+            setStatus('disconnected');
+            addLog('■ Simulasi dihentikan.');
+            document.getElementById('btnSimulate').disabled = false;
+            document.getElementById('btnStopSim').disabled = true;
+            stopUptime();
+        });
+
+        // ============================================================
+        // CLEAR
+        // ============================================================
+        document.getElementById('btnClear').addEventListener('click', () => {
+            dataHistory = [];
+            chartData1 = [];
+            chartData2 = [];
+            chartLabels = [];
+            totalSamples = 0;
+            sampleTimes = [];
+            startTime = null;
+            document.getElementById('historyBody').innerHTML = '<tr><td colspan="5"><div class="no-data">Data dibersihkan.</div></td></tr>';
+            ['mv1', 'mean1', 'rt1', 'meanRT1', 'mvMin', 'mvMax', 'rtMin', 'rtMax'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = '—';
+            });
+            document.getElementById('totalSamples').textContent = '0';
+            document.getElementById('rateDisplay').textContent = '0 sample/s';
+            document.getElementById('gauge1').style.width = '0%';
+            document.getElementById('meanSampleCount').textContent = 'N=0';
+            document.getElementById('histCount').textContent = '0 baris';
+            drawChart();
+            addLog('⊘ Data direset.');
+        });
+
+        // ============================================================
+        // STATUS & UPTIME
+        // ============================================================
+        function setStatus(state) {
+            const badge = document.getElementById('statusBadge');
+            const dot = document.getElementById('statusDot');
+            const txt = document.getElementById('statusText');
+            badge.className = 'status-badge ' + state;
+            dot.className = 'dot' + (state !== 'disconnected' ? ' pulse' : '');
+            txt.textContent = state === 'connected' ? 'CONNECTED' : state === 'simulating' ? 'SIMULATING' : 'DISCONNECTED';
+        }
+
+        function startUptime() {
+            if (uptimeInterval) return;
+            startTime = startTime || new Date();
+            uptimeInterval = setInterval(() => {
+                const sec = Math.floor((Date.now() - startTime.getTime()) / 1000);
+                const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+                const str = h > 0 ? `${h}j ${m}m ${s}s` : m > 0 ? `${m}m ${s}s` : `${s}s`;
+                document.getElementById('uptimeSub').textContent = 'uptime: ' + str;
+            }, 1000);
+        }
+
+        function stopUptime() {
+            clearInterval(uptimeInterval);
+            uptimeInterval = null;
+        }
+
+        // ============================================================
+        // CHART POINTS SELECTOR
+        // ============================================================
+        document.getElementById('chartPoints').addEventListener('change', function () {
+            chartPoints = parseInt(this.value);
+            drawChart();
+        });
+
+        // ============================================================
+        // RESIZE
+        // ============================================================
+        window.addEventListener('resize', () => { resizeCanvas(); });
+        window.addEventListener('load', () => { resizeCanvas(); });
+        setTimeout(resizeCanvas, 100);
+    </script>
+</body>
+
+</html>
